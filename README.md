@@ -58,6 +58,13 @@ Los perfiles de profesor se guardan en el almacenamiento local del navegador. El
 
 Se puede escribir un idioma o un código BCP-47 (por ejemplo `en-US`, `fr-FR` o `zh-CN`). La comprensión de texto depende del modelo de IA. El reconocimiento de voz usa el idioma seleccionado y depende de lo que admita el navegador; todavía no detecta automáticamente cualquier idioma hablado.
 
+## Ayuda escolar, imágenes y evaluaciones
+
+- Para adjuntar una foto de una tarea, use **＋ IMG** junto al campo de mensaje. Se admiten PNG, JPG y WEBP. La imagen se reduce en el navegador antes de enviarse al proveedor de IA configurado.
+- Para crear una ilustración, escriba algo como `Generá una imagen de un sistema solar para una clase`. Con Gemini se usa `GEMINI_IMAGE_MODEL` (por defecto `gemini-3.1-flash-lite-image`) y la misma `GEMINI_API_KEY`. También se admite OpenAI Images cuando hay `OPENAI_API_KEY` configurada. El acceso, los límites y los posibles cargos dependen del proveedor y la cuenta; la generación de imágenes de Gemini requiere un nivel de API habilitado para ese modelo.
+- Los profesores pueden abrir **CREAR EVALUACIÓN** para indicar materia, tema, curso, formato, cantidad y dificultad. La salida separa la hoja del alumno de la clave docente y añade criterios de corrección. La app guarda localmente los temas recientes para pedir más variedad; el modelo aún puede requerir revisión docente antes de entregar la evaluación.
+- Si se usa el Worker de Cloudflare, la generación de imágenes utiliza su binding `AI` con FLUX. La lectura de imágenes requiere el modelo de visión `@cf/meta/llama-3.2-11b-vision-instruct` habilitado y que se haya aceptado su licencia de Meta en la cuenta.
+
 ## Configuración opcional de proveedores
 
 El servidor también admite OpenAI API (`JARVIS_PROVIDER=openai`, `OPENAI_API_KEY`) y Ollama. Una suscripción de ChatGPT no incluye crédito de OpenAI API.
