@@ -253,13 +253,15 @@
     </section>
 
     <section id="chat" class="chat" aria-live="polite">
-      <article class="message assistant">Hola, estoy listo para ayudarte y conocerte. Contame un poco de vos: ¿cómo te llamás y qué materia enseñás?</article>
+      <article class="message assistant">¡Hola! Puedo ayudarte con tareas de cualquier materia. Escribí tu pregunta o adjuntá una foto; si sos docente, también podés crear una evaluación.</article>
     </section>
 
     <section class="suggestions" aria-label="Acciones rápidas">
       <button data-prompt="¿Quién te creó?"><span>01</span> IDENTIDAD</button>
       <button data-prompt="Recuérdame tomar agua a las 16:00"><span>02</span> RECORDATORIO</button>
       <button data-prompt="¿Qué puedes hacer?"><span>03</span> CAPACIDADES</button>
+      <button type="button" id="openEvaluation"><span>04</span> CREAR EVALUACIÓN</button>
+      <button type="button" data-generate-image><span>05</span> CREAR IMAGEN</button>
     </section>
 
     <section class="modules" aria-label="Módulos de V.I.R.O.N.">
@@ -270,9 +272,29 @@
     </section>
 
     <form id="composer" class="composer">
+      <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+      <button id="attachImage" type="button" class="composer-tool" aria-label="Adjuntar imagen" title="Adjuntar una imagen">＋ IMG</button>
       <input id="prompt" autocomplete="off" placeholder="Escribe una orden o pregunta…" aria-label="Mensaje para V.I.R.O.N." />
       <button type="submit">ENVIAR ↗</button>
     </form>
+    <div id="imagePreview" class="image-preview" hidden><img alt="Imagen adjunta" /><span></span><button type="button" aria-label="Quitar imagen">×</button></div>
+
+    <dialog id="evaluationDialog" class="companion-dialog evaluation-dialog">
+      <form id="evaluationForm">
+        <p>CREAR EVALUACIÓN</p>
+        <small>Definí el contenido y el formato. V.I.R.O.N. preparará preguntas distintas, una clave de respuestas y criterios de corrección.</small>
+        <label class="voice-control">MATERIA<input name="subject" required maxlength="100" placeholder="Ej.: Ciencias Naturales" /></label>
+        <label class="voice-control">TEMA / CONTENIDOS<input name="topic" required maxlength="240" placeholder="Ej.: células, tejidos y sistemas" /></label>
+        <label class="voice-control">NIVEL / CURSO<input name="level" required maxlength="100" placeholder="Ej.: 2.º año de secundaria" /></label>
+        <div class="evaluation-fields">
+          <label class="voice-control">FORMATO<select name="format"><option value="multiple">Opción múltiple</option><option value="written">Respuestas escritas</option><option value="mixed">Combinada</option></select></label>
+          <label class="voice-control">CANTIDAD<select name="count"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>
+          <label class="voice-control">DIFICULTAD<select name="difficulty"><option>progresiva</option><option>básica</option><option>intermedia</option><option>avanzada</option></select></label>
+        </div>
+        <label class="voice-control">OBJETIVOS O INDICACIONES (OPCIONAL)<textarea name="objectives" rows="3" maxlength="500" placeholder="Qué querés que demuestren los alumnos, duración, puntaje…"></textarea></label>
+        <div class="companion-actions"><button type="button" id="cancelEvaluation">Cancelar</button><button type="submit">Generar evaluación</button></div>
+      </form>
+    </dialog>
 
     <dialog id="taskDialog"><form method="dialog" id="taskForm"><p>NUEVA TAREA</p><input id="taskInput" placeholder="Ej.: llamar a mamá a las 18:00" autocomplete="off" /><div><button value="cancel">Cancelar</button><button value="save">Guardar</button></div></form></dialog>
     <dialog id="memoryDialog">
