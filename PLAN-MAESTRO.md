@@ -41,6 +41,8 @@ V.I.R.O.N. solo ejecutará acciones externas después de una autorización expre
 - Interfaz multiplataforma instalada como PWA.
 - Voz, personalidad, identidad y modo demostración.
 - Servidor seguro preparado para IA y nube.
+- Tutoría para todas las materias, lectura de imágenes adjuntas y generación de imágenes mediante el proveedor habilitado.
+- Herramienta docente para crear evaluaciones de opción múltiple, escritas o combinadas, con clave y criterios de corrección.
 - Estado: base creada.
 
 ### 2. Cerebro y memoria
