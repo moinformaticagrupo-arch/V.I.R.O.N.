@@ -10,6 +10,9 @@
 const chat = document.querySelector("#chat");
 const promptInput = document.querySelector("#prompt");
 const composer = document.querySelector("#composer");
+const imageInput = document.querySelector("#imageInput");
+const imagePreview = document.querySelector("#imagePreview");
+let attachedImage = null;
 const voiceButton = document.querySelector("#voiceButton");
 const soundButton = document.querySelector("#soundButton");
 const voiceSettings = document.querySelector("#voiceSettings");
@@ -476,6 +479,59 @@ const defaultAIEndpoint =
         : "https://spring-bread-213b.moinformaticagrupo.workers.dev/";
 
 const AI_ENDPOINT = defaultAIEndpoint;
+const IMAGE_ENDPOINT = ["http:", "https:"].includes(window.location.protocol)
+    ? `${window.location.origin}/api/generate-image`
+    : "https://spring-bread-213b.moinformaticagrupo.workers.dev/generate-image";
+
+document.querySelector("#attachImage")?.addEventListener("click", () => imageInput?.click());
+imageInput?.addEventListener("change", async () => {
+    const file = imageInput.files?.[0];
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+        addMessage("Adjuntá una imagen PNG, JPG o WEBP.", "assistant");
+        imageInput.value = "";
+        return;
+    }
+    try {
+        attachedImage = await prepareImage(file);
+        const img = imagePreview?.querySelector("img");
+        if (img) img.src = attachedImage.dataUrl;
+        const label = imagePreview?.querySelector("span");
+        if (label) label.textContent = file.name;
+        if (imagePreview) imagePreview.hidden = false;
+    } catch {
+        addMessage("No pude preparar esa imagen. Probá con otra imagen más pequeña.", "assistant");
+    }
+});
+imagePreview?.querySelector("button")?.addEventListener("click", clearAttachedImage);
+
+function prepareImage(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+            const source = new Image();
+            source.onerror = reject;
+            source.onload = () => {
+                const scale = Math.min(1, 1600 / Math.max(source.width, source.height));
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(source.width * scale));
+                canvas.height = Math.max(1, Math.round(source.height * scale));
+                canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+                const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+                resolve({ mimeType: "image/jpeg", dataUrl });
+            };
+            source.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function clearAttachedImage() {
+    attachedImage = null;
+    if (imageInput) imageInput.value = "";
+    if (imagePreview) imagePreview.hidden = true;
+}
 
 const WINDOWS_AGENT_ENDPOINT =
     "http://127.0.0.1:8765";
@@ -1345,6 +1401,13 @@ function addMessage(
     item.appendChild(
         messageText
     );
+    if (options.imageData || options.generatedImage) {
+        const image = document.createElement("img");
+        image.className = options.generatedImage ? "chat-image generated-image" : "chat-image attached-image";
+        image.alt = options.generatedImage ? "Imagen creada por V.I.R.O.N." : "Imagen enviada";
+        image.src = options.generatedImage || options.imageData.dataUrl;
+        item.appendChild(image);
+    }
     if (type === "assistant" && options.profileSuggestion) {
         const saveSuggestionButton = document.createElement("button");
         saveSuggestionButton.type = "button";
@@ -2425,7 +2488,7 @@ async function requestAssistant(
             memories();
 
         const identityInstructions = `IDENTIDAD: te llamas VIRON. Tu creador y programador es Fagioli Ruiz Lautaro Joel. Si preguntan quién te creó o programó, responde con ese nombre. VIRON usa HTML, CSS y JavaScript; la interfaz está en index.html, styles.css y app.js, y el servidor está en server.mjs con Node.js. No inventes otros creadores ni tecnologías.`;
-        const tutorInstructions = `MODO TUTOR TÉCNICO: enseña matemáticas avanzadas, inglés, química, física y materias técnicas con rigor y paciencia. Explica los pasos y el porqué, adapta la profundidad al nivel indicado, comprueba cálculos y declara supuestos. En ejercicios, guía primero y pregunta si prefiere una pista o una solución completa. No inventes ni afirmes recordar datos que no estén en el perfil o memoria. Si aún no conoces al profesor, pregunta naturalmente su nombre, materia, especialidad y estilo de clase, de a una pregunta por vez. No guardes nuevos datos personales sin permiso explícito. Si el usuario comunica datos de su perfil docente, añade al final el marcador [[VIRON_PROFILE:{"name":"","subject":"","specialty":"","birthday":"","style":""}]] rellenando solo hechos que dijo literalmente. La aplicación los mostrará para revisión y consentimiento; nunca indiques que ya quedaron guardados.`;
+        const tutorInstructions = `MODO TUTOR ESCOLAR Y UNIVERSITARIO: ayuda a estudiantes y docentes con tareas y contenidos de todas las materias y niveles (por ejemplo lengua, literatura, historia, geografía, ciencias, matemática, idiomas, arte y materias técnicas). Explica con rigor y paciencia, paso a paso y adaptado al nivel. Si falta información importante, pregunta solo por el tema o nivel necesario; no supongas que todos los usuarios son docentes. Si el mensaje incluye una imagen, analiza lo que se ve; transcribe solo lo legible, señala dudas y pide una foto más clara si hace falta. En ejercicios, guía primero y ofrece pista o solución completa. No inventes ni afirmes recordar datos que no estén en el perfil o memoria. No guardes nuevos datos personales sin permiso explícito. Si el usuario comunica datos de su perfil docente, añade al final el marcador [[VIRON_PROFILE:{"name":"","subject":"","specialty":"","birthday":"","style":""}]] rellenando solo hechos que dijo literalmente. La aplicación los mostrará para revisión y consentimiento; nunca indiques que ya quedaron guardados.`;
         const childInstructions =
             document.body.classList.contains(
                 "kids-mode"
@@ -2502,8 +2565,8 @@ ${message}`;
 
                     body:
                         JSON.stringify({
-                            message:
-                                enrichedMessage
+                            message: enrichedMessage,
+                            ...(options.imageData ? { image: options.imageData } : {})
                         })
                 }
             );
@@ -2638,8 +2701,9 @@ async function send(
     options = {}
 ) {
 
+    const imageData = options.imageData || attachedImage;
     const clean =
-        String(text || "").trim();
+        String(text || "").trim() || (imageData ? "Analizá esta imagen y ayudame con lo que aparece. Si contiene una tarea, explicá el procedimiento paso a paso y señalá cualquier parte que no se lea con claridad." : "");
 
     if (!clean) {
         return null;
@@ -2694,8 +2758,11 @@ async function send(
 
     addMessage(
         clean,
-        "user"
+        "user",
+        { imageData }
     );
+
+    if (attachedImage) clearAttachedImage();
 
     if (promptInput) {
 
@@ -2770,14 +2837,34 @@ async function send(
     // IA
     // --------------------------------------------------------
 
-    const smartReply =
-        await requestAssistant(
-            clean,
-            {
-                companion:
-                    options.companion === true
-            }
-        );
+    let generatedImage = null;
+    let smartReply;
+    if (/\b(gener(a|á|ar)|cre(a|á|ar)|dibuj(a|á|ar)|ilustr(a|á|ar))\b.*\b(imagen|ilustraci[oó]n|dibujo|foto)\b/i.test(clean)) {
+        window.jarvisProfileSuggestion = null;
+        window.jarvisLastWebSearch = { enabled: false, query: "", sources: [] };
+        setJarvisState(JARVIS_STATES.THINKING);
+        try {
+            const imagePrompt = clean.replace(/^.*?\b(?:de|sobre|que diga|con)\s+/i, "").trim() || clean;
+            const imageResponse = await fetch(IMAGE_ENDPOINT, {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ prompt: imagePrompt })
+            });
+            const imageResult = await imageResponse.json();
+            if (!imageResponse.ok) throw new Error(imageResult?.error || `HTTP_${imageResponse.status}`);
+            generatedImage = imageResult.image;
+            smartReply = "Acá está la imagen que pediste.";
+        } catch (error) {
+            smartReply = error.message === "IMAGE_PROVIDER_REQUIRED"
+                ? "Para crear imágenes, configurá OPENAI_API_KEY como secreto del servidor. La clave nunca va en el navegador."
+                : "No pude crear la imagen. Revisá que el servidor tenga habilitada la generación de imágenes y probá de nuevo.";
+        }
+        setJarvisState(JARVIS_STATES.ONLINE);
+    } else {
+        smartReply = await requestAssistant(clean, {
+            companion: options.companion === true,
+            imageData
+        });
+    }
 
     pending.remove();
     const profileSuggestion = window.jarvisProfileSuggestion || null;
@@ -2854,6 +2941,7 @@ async function send(
         finalReply,
         "assistant",
         {
+            generatedImage,
             webSearch:
                 webData.enabled,
 
@@ -2891,6 +2979,34 @@ composer?.addEventListener(
         );
     }
 );
+
+const evaluationDialog = document.querySelector("#evaluationDialog");
+document.querySelector("#openEvaluation")?.addEventListener("click", () => evaluationDialog?.showModal());
+document.querySelector("#cancelEvaluation")?.addEventListener("click", () => evaluationDialog?.close());
+document.querySelector("#evaluationForm")?.addEventListener("submit", event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const subject = String(form.get("subject") || "").trim();
+    const topic = String(form.get("topic") || "").trim();
+    const level = String(form.get("level") || "").trim();
+    const formatLabels = { multiple: "opción múltiple (4 opciones y una sola correcta)", written: "respuesta escrita/desarrollo", mixed: "combinada: mitad opción múltiple y mitad respuesta escrita" };
+    const count = Number(form.get("count")) || 10;
+    let history = [];
+    try { history = JSON.parse(localStorage.getItem("viron-evaluation-history") || "[]"); } catch {}
+    const nonce = crypto.getRandomValues(new Uint32Array(2)).join("");
+    const instructions = `Actúa como especialista en evaluación educativa y crea una evaluación de alta calidad. Materia: ${subject}. Contenidos: ${topic}. Nivel: ${level}. Formato: ${formatLabels[form.get("format")] || formatLabels.multiple}. Cantidad exacta de preguntas: ${count}. Dificultad: ${form.get("difficulty")}. Indicaciones: ${String(form.get("objectives") || "sin indicaciones adicionales").trim()}.\n\nCRITERIOS: alinea cada pregunta con los contenidos y el nivel; usa consignas claras y precisas; combina recuerdo, comprensión, aplicación y razonamiento según el tema; evita ambigüedades, trampas y preguntas repetidas o casi iguales. En opción múltiple usa distractores plausibles y una única respuesta correcta; distribuye la posición correcta entre A-D sin patrón obvio. Para respuestas escritas incluye criterios de corrección, puntaje y una respuesta orientativa. Presenta primero la hoja para alumnos sin revelar respuestas. Al final agrega una sección separada “CLAVE PARA EL DOCENTE” con respuestas, justificación breve y rúbrica/puntaje total. No inventes hechos del temario; si la información recibida no alcanza para una evaluación confiable, dilo y pide el material que falta.\n\nVARIACIÓN: genera una estructura y enfoques originales en esta sesión, identificador ${nonce}. No reutilices los enfoques que ya aparecieron en evaluaciones recientes: ${history.slice(0, 6).join("; ") || "ninguna"}. Evita repetir la misma plantilla de consignas.`;
+    history.unshift(`${subject}: ${topic} (${formatLabels[form.get("format")]}, ${nonce.slice(0, 5)})`);
+    localStorage.setItem("viron-evaluation-history", JSON.stringify(history.slice(0, 8)));
+    evaluationDialog.close();
+    send(instructions);
+});
+document.querySelector("[data-generate-image]")?.addEventListener("click", () => {
+    if (promptInput) {
+        promptInput.value = "Generá una imagen de ";
+        promptInput.focus();
+        promptInput.setSelectionRange(promptInput.value.length, promptInput.value.length);
+    }
+});
 
 // ============================================================
 // 23. SUGERENCIAS
