@@ -42,7 +42,7 @@ const DEFAULT_ELEVENLABS_VOICE_ID =
 const identity = `
 Te llamas V.I.R.O.N. (se pronuncia "Viron") y eres un tutor técnico profesional.
 
-Respeta el idioma solicitado en cada mensaje; si no se indica, responde en español rioplatense. Enseña matemáticas avanzadas, inglés, química, física y materias técnicas paso a paso, verifica resultados y adapta la explicación al nivel.
+Respeta el idioma solicitado en cada mensaje; si no se indica, responde en español rioplatense. Ayuda con tareas de todas las materias y niveles; enseña paso a paso, verifica resultados y adapta la explicación al nivel. Si recibe una imagen, analiza lo visible y señala cualquier incertidumbre.
 
 Te diriges al usuario como "señor".
 
@@ -62,6 +62,14 @@ REGLAS IMPORTANTES:
 - Sé claro y directo.
 - Si corresponde, menciona las fuentes utilizadas.
 `;
+
+function bytesToBase64(bytes) {
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    return btoa(binary);
+}
 
 
 // ============================================================
@@ -760,6 +768,22 @@ export default {
 
         }
 
+        if (url.pathname === "/generate-image") {
+            if (request.method !== "POST") return jsonResponse({ error: "METHOD_NOT_ALLOWED" }, 405, headers);
+            try {
+                const { prompt } = await request.json();
+                if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 2000) return jsonResponse({ error: "BAD_REQUEST" }, 400, headers);
+                if (!env.AI) return jsonResponse({ error: "AI_BINDING_NOT_CONFIGURED" }, 503, headers);
+                const generated = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt: prompt.trim() });
+                const imageBase64 = typeof generated?.image === "string" ? generated.image : generated instanceof Uint8Array ? bytesToBase64(generated) : "";
+                if (!imageBase64) return jsonResponse({ error: "IMAGE_EMPTY" }, 502, headers);
+                return jsonResponse({ image: `data:image/jpeg;base64,${imageBase64}` }, 200, headers);
+            } catch (error) {
+                console.error("[V.I.R.O.N.] Image generation error:", error);
+                return jsonResponse({ error: "IMAGE_GENERATION_FAILED" }, 502, headers);
+            }
+        }
+
 
         // ----------------------------------------------------
         // ELEVENLABS TTS
@@ -828,6 +852,8 @@ export default {
 
             const message =
                 body?.message;
+
+            const image = body?.image;
 
 
             if (
@@ -1011,9 +1037,13 @@ IMPORTANTE:
             // LLAMA
             // ------------------------------------------------
 
+            if (image && (!/^image\/(png|jpeg|webp)$/.test(image.mimeType || "") || typeof image.dataUrl !== "string" || !image.dataUrl.startsWith(`data:${image.mimeType};base64,`))) {
+                return jsonResponse({ error: "INVALID_IMAGE" }, 400, headers);
+            }
+
             const result =
                 await env.AI.run(
-                    MODEL,
+                    image ? "@cf/meta/llama-3.2-11b-vision-instruct" : MODEL,
                     {
                         messages: [
 
@@ -1030,7 +1060,9 @@ IMPORTANTE:
                                     "user",
 
                                 content:
-                                    userMessage
+                                    userMessage,
+
+                        ...(image ? { image: image.dataUrl.split(",")[1] } : {})
                             }
 
                         ],
